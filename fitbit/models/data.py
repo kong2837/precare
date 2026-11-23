@@ -64,12 +64,13 @@ class FitbitMinuteMetric(models.Model):
         ("light", "얕은잠"),
         ("deep",  "깊은잠"),
         ("rem",   "REM"),
+        ("asleep", "수면(상세 단계 미분류)"),
     ]
     sleep_stage = models.CharField(
-        max_length=5,
+        max_length=6,
         choices=SLEEP_STAGE_CHOICES,
         null=True,
-        help_text="수면 단계(wake/light/deep/rem)"
+        help_text="수면 단계(wake/light/deep/rem/asleep)"
     )
 
     # 4) SpO₂ (%)

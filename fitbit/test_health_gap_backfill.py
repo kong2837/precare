@@ -51,6 +51,32 @@ class HealthGapStorageTests(TestCase):
             gap.fill(self.source, [self.source, new], 'spo2', {self.start: 97, self.start + timedelta(days=1): 98}, self.start, self.end, False)
         self.assertFalse(FitbitMinuteMetric._base_manager.exists())
 
+    def test_unclassified_asleep_fits_schema_and_fills_null_without_changing_detail(self):
+        # SQLite does not enforce VARCHAR length, so also run field validation.
+        field = FitbitMinuteMetric._meta.get_field('sleep_stage')
+        self.assertEqual(field.clean('asleep', None), 'asleep')
+        detailed = FitbitMinuteMetric._base_manager.create(account=self.source, timestamp=self.start, sleep_stage='deep')
+        empty = FitbitMinuteMetric._base_manager.create(account=self.source, timestamp=self.start + timedelta(minutes=1), heart_rate=77)
+        points = [{'sleep': {'stages': [{'type': 'ASLEEP', 'startTime': self.start.isoformat(), 'endTime': (self.start + timedelta(minutes=2)).isoformat()}]}}]
+        values = gap.parse_values(points, 'sleep', self.start.date(), self.profiles)
+        result = gap.fill(self.source, self.profiles, 'sleep_stage', values, self.start, self.end, False)
+        self.assertEqual(result['filled'], 1)
+        detailed.refresh_from_db(); empty.refresh_from_db()
+        self.assertEqual((detailed.sleep_stage, empty.sleep_stage, empty.heart_rate), ('deep', 'asleep', 77))
+        self.assertEqual(gap.fill(self.source, self.profiles, 'sleep_stage', values, self.start, self.end, False)['missing'], 0)
+
+    @patch.object(gap.time, 'sleep')
+    @patch.object(gap, 'fetch', side_effect=CommandError('API HTTP 403'))
+    @patch.object(gap.timezone, 'now')
+    def test_controlled_failure_reason_is_logged_without_response_body(self, now, fetch, wait):
+        now.return_value = self.start + timedelta(hours=1)
+        output = StringIO()
+        errors = StringIO()
+        with self.assertRaises(CommandError):
+            call_command('backfill_health_gap', start_date='2026-11-20', stdout=output, stderr=errors)
+        self.assertIn('FAILED: API HTTP 403', errors.getvalue())
+        self.assertIn('failed metric-days=6', output.getvalue())
+
     def test_respiration_only_fills_sleep_rows(self):
         sleeping = FitbitMinuteMetric._base_manager.create(account=self.source, timestamp=self.start, sleep_stage='light')
         awake = FitbitMinuteMetric._base_manager.create(account=self.source, timestamp=self.start + timedelta(minutes=1), heart_rate=80)

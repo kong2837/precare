@@ -271,9 +271,10 @@ class Command(BaseCommand):
                         time.sleep(0.25)
                     except RateLimited:
                         raise
-                    except (CommandError, ValueError, TypeError, KeyError, AttributeError):
+                    except (CommandError, ValueError, TypeError, KeyError, AttributeError) as exc:
                         failures += 1
-                        self.stderr.write(f'user_id={source.user_id} | {day} | {field} | FAILED; retry after checking data/authorization')
+                        reason = str(exc) if isinstance(exc, CommandError) else type(exc).__name__
+                        self.stderr.write(f'user_id={source.user_id} | {day} | {field} | FAILED: {reason}')
                 day += timedelta(days=1)
         if not options['dry_run']:
             for p in FitbitAccount.objects.all().iterator():
