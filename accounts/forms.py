@@ -20,6 +20,11 @@ from django.contrib.auth.forms import UserCreationForm
 class MyLoginForm(AuthenticationForm):
     username = UsernameField(widget=forms.TextInput(attrs={"autofocus": True, "placeholder": "아이디"}), label="아이디")
 
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.is_superuser:
+            raise self.get_invalid_login_error()
+
 
 class MyAuthenticationForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
