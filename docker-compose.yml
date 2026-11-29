@@ -53,6 +53,8 @@ services:
     environment:
       CSRF_TRUSTED_ORIGINS: "https://dai427.cbnu.ac.kr"
       AUTH_KEY: 'kong21'
+      DB_HOST: db
+      DB_PORT: "3306"
     env_file:
       - .env
   scheduler:
@@ -69,6 +71,9 @@ services:
     command: python -u jobs/scheduler.py
     depends_on:
       - db
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
     env_file:
       - .env
 
@@ -83,8 +88,6 @@ services:
       - ./backups:/backups
     networks:
       - network
-    ports:
-      - "3306:3306"
     environment:
       MARIADB_DATABASE: apopdb
       MARIADB_USER: example-user
